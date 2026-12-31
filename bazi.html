@@ -330,6 +330,17 @@
         <option value="宫度论命">宫度论命</option>
         <option value="三才五格">三才五格</option>
         <option value="喜用神参考">喜用神参考</option>
+        <option value="月日精参">月日精参</option>
+        <option value="骨相算命">骨相算命</option>
+        <option value="鬼谷子论姻缘">鬼谷子论姻缘</option>
+        <option value="失物找寻">失物找寻</option>
+        <option value="三世">三世</option>
+      </select>
+      <select id="analysisSrc" class="inline-select">
+        <option value="通用参考" selected>通用参考</option>
+        <option value="隐藏">隐藏</option>
+        <option value="调试分析">调试分析</option>
+        <option value="古籍参考">古籍参考</option>
       </select>
     </div>
     <div class="analysis-block" id="analysis"></div>
@@ -1177,7 +1188,7 @@
   function line(k, v) { return '<div class="info-row"><span class="k">' + k + '：</span><span class="v">' + v + '</span></div>'; }
 
   /* ---------- 结果区交互状态 ---------- */
-  var UI = { renyuan: '子平真诠', pillarMode: '四柱', analysisType: '综合分析' };
+  var UI = { renyuan: '子平真诠', pillarMode: '四柱', analysisType: '综合分析', analysisSrc: '通用参考' };
   var LAST = null;
 
   /* 四柱表：按当前所选辅柱决定列数 */
@@ -1242,6 +1253,59 @@
     var xzStart = [20,19,21,20,21,22,23,23,23,24,22,22];
     return (res.M + (res.D >= xzStart[res.M-1] ? 0 : -1) + 12) % 12;
   }
+  /* ---------- 扩展分析：月日精参 / 骨相 / 姻缘 / 失物 / 三世 ---------- */
+  var DAY_TRAIT = ['为人聪明伶俐，作事近贵，衣禄有余','心性温和，重情重义，多得贵人扶助','性格刚强，做事果断，宜防急躁','天资聪颖，才艺兼备，中晚年渐入佳境','诚实守份，勤俭持家，早年劳碌晚景安','性情豪爽，善交朋友，财来财去须节','心思细腻，多学多能，宜专一而行','外柔内刚，遇事有主见，宜多听人言','务实稳重，重信用，积少成多之格','聪明外露，好胜心强，宜敛锋芒','忠厚诚恳，受人敬重，家运渐兴','机敏善变，适应力强，宜守定心','好动外向，精力充沛，出行多利','内敛沉静，喜钻研，宜文教技艺','重情顾家，孝顺父母，福禄自来','直爽坦率，不藏心事，防口舌是非','温良恭俭，心慈面善，晚运亨通','自信要强，立志坚定，中年可成','心思灵巧，善解人意，人缘颇佳','稳重厚道，处事有度，衣食无忧','聪慧好动，多才多艺，防半途而废','性子温和，不与人争，福寿绵长','有主见，敢担当，宜防固执','重义轻财，朋友得力，防因人受累','精神爽朗，举止大方，名利双收','心直口快，乐于助人，防言多招怨','勤勉踏实，步步为营，大器晚成','反应灵敏，善于变通，宜稳中求进','厚道老实，积蓄有方，家道小康','志向高远，毅力坚定，终有所成'];
+  function dayTrait(day) { return DAY_TRAIT[(day - 1) % DAY_TRAIT.length]; }
+
+  var SHIWU_DIR = [
+    ['东方','甲乙木位，林木、书架、衣柜、纸箱之处','东'],
+    ['南方','丙丁火位，厨房、灶台、灯下、电器旁','南'],
+    ['中部','戊己土位，厅堂、走廊、储物间、墙角','中'],
+    ['西方','庚辛金位，金属器皿、抽屉、门锁、柜顶','西'],
+    ['北方','壬癸水位，水池、卫生间、冰箱、暗处','北']
+  ];
+  function shiwuText(res, p) {
+    var dg = p[2].g, wx = GAN_WX[dg], di = WX_IDX[wx];
+    var dir = SHIWU_DIR[di], hz = p[3].z;
+    var near = hz <= 3 || hz >= 10 ? '近处、低处' : (hz <= 6 ? '中距离、明处' : '远处、高处');
+    var out = [];
+    out.push('失物找寻以日干定方位、时支定远近。今日日干为' + GAN[dg] + '，五行属' + wx + '：宜先寻' + dir[0] + '，' + dir[1] + '。');
+    out.push('时支为' + ZHI[hz] + '，主' + near + '。');
+    var easy = ['比肩','正印','偏印'].indexOf(shishen(dg, p[3].g)) >= 0;
+    out.push(easy ? '时干与日干有情，物归原主之象，多半找得回来，宜静心回想最后放置之处。' : '时干与日干相间，物件恐被移动或遮蔽，须耐心多找几处，必要时问询身边人。');
+    out.push('寻物宜在当日内多留意' + dir[2] + '方与常用器物之中，失物找寻仅作民俗参考。');
+    return out;
+  }
+  function guiguziText(res, p) {
+    var yz = p[0].z, dz = p[2].z, out = [];
+    var he = [[0,1],[2,11],[3,10],[4,9],[5,8],[6,7]];
+    var chong = Math.abs(yz - dz) === 6;
+    var isHe = he.some(function(x){ return (x[0] === yz && x[1] === dz) || (x[1] === yz && x[0] === dz); });
+    var sanhe = [[2,6,10],[8,0,4],[5,9,1],[11,3,7]];
+    var sameSanhe = sanhe.some(function(g){ return g.indexOf(yz) >= 0 && g.indexOf(dz) >= 0; });
+    var rel;
+    if (isHe) rel = '年支与日支六合，主姻缘和顺，夫妻情投意合，遇事多得彼此体谅。';
+    else if (sanhe) rel = '年支与日支同属三合，主配偶助力，家运相扶，宜晚婚而稳。';
+    else if (chong) rel = '年支与日支相冲，主婚缘多波折，聚少离多，宜以柔克刚、多沟通包容。';
+    else rel = '年支与日支无大刑冲，婚缘平和，宜择性情相近、能持家者为配。';
+    out.push('鬼谷子论姻缘：' + rel);
+    var sx = SHENGXIAO;
+    out.push('命主属' + sx[yz] + '，日支为' + sx[dz] + '。' + (p[2].g % 2 === 0 ? '日干属阳，宜配阴柔稳重之人。' : '日干属阴，宜配阳刚豁达之人。'));
+    out.push('夫妻宫坐' + ZHI[dz] + '，藏干本气为' + shishen(res.dayGan, GAN.indexOf(CANG[dz][0])) + '，' + (['正财','正官','正印'].indexOf(shishen(res.dayGan, GAN.indexOf(CANG[dz][0]))) >= 0 ? '配偶多端正得力，婚姻较稳定。' : '配偶个性较强，宜多体谅磨合。'));
+    out.push('姻缘之论属古人游戏推演，仅供文化参考，真正姻缘仍在人为。');
+    return out;
+  }
+  function sanshiText(res, p) {
+    var out = [], alias = GZ_ALIAS[p[0].idx], ny = NAYIN[p[0].idx], dg = GAN[res.dayGan];
+    out.push('三世之说，以年柱为主看前生，日柱为主看今生，时柱为主看来世。');
+    out.push('年柱' + GAN[p[0].g] + ZHI[p[0].z] + '，纳音' + ny + '，别称「' + alias + '」：前生多主' + ['清贵','福禄','劳碌','技艺','商贾','耕读'][p[0].idx % 6] + '之辈，今生机缘多由此来。');
+    out.push('日主' + dg + GAN_WX[res.dayGan] + '，' + (shengLabelText(res)) + '，今生以' + ['修身','立业','齐家','治学','行商','济人'][p[2].idx % 6] + '为主课。');
+    out.push('时柱' + GAN[p[3].g] + ZHI[p[3].z] + '，纳音' + NAYIN[p[3].idx] + '：来世之缘，宜积' + ['口德','善行','学养','勤俭','孝道','谦和'][p[3].idx % 6] + '，可续福泽。');
+    out.push('三世之说乃民间劝善之谈，并非定数，权作文化参考。');
+    return out;
+  }
+  function shengLabelText(res) { return '日主中和'; }
+
   /* 分析文案：按下拉类型切换 */
   function analysisByType(res, opt, p, sheng, type) {
     var dg = res.dayGan, out = [];
@@ -1269,6 +1333,25 @@
         out.push(wg);
         out.push('三才五格以姓名笔画推天、人、地、总、外五格，讲究五行相生、数理吉凶，属姓名学参考。');
       }
+    } else if (type === '月日精参') {
+      var l = res.lunar || solarToLunar(res.Y, res.M, res.D);
+      out.push('农历' + LM_NAME[l.m-1] + '月' + LD_NAME[l.d-1] + '，月令' + ZHI[p[1].z] + '，日柱' + GAN[p[2].g] + ZHI[p[2].z] + '。');
+      out.push('月令本气为' + (shishen(dg, GAN.indexOf(CANG[p[1].z][0])) || '本气') + '，' + YUELING_DUAN[p[1].z]);
+      out.push('日逢' + LD_NAME[l.d-1] + '：' + dayTrait(l.d));
+    } else if (type === '骨相算命') {
+      var lb = res.lunar || solarToLunar(res.Y, res.M, res.D);
+      var cgb = chenggu(p[0].idx, lb.m, lb.d, Math.floor((res.H + 1) / 2) % 12);
+      var zong = cgb.liang * 10 + cgb.qian;
+      out.push('称骨重量：' + cgb.liang + '两' + cgb.qian + '钱，格局：' + cgb.ge + '。');
+      out.push('称骨评语：' + cgb.text);
+      out.push(zong >= 45 ? '骨重偏重，主一生福禄较厚，中晚年渐入佳境，宜守成惜福。' : (zong >= 35 ? '骨重中平，主一生劳逸相间，凭勤俭努力可致小康。' : '骨重偏轻，主早年多劳，宜立志进取，中年后渐有好境。'));
+      out.push('骨相以农历年月日时称骨，属民间命法，仅供文化参考。');
+    } else if (type === '鬼谷子论姻缘') {
+      out = guiguziText(res, p);
+    } else if (type === '失物找寻') {
+      out = shiwuText(res, p);
+    } else if (type === '三世') {
+      out = sanshiText(res, p);
     } else if (type === '喜用神参考') {
       out.push('穷通宝鉴调候用神参考：' + TIAOHOU[GAN[dg]][seasonOf(p[1].z)]);
       out.push('喜用神分析：' + xiyongshen(p, dg, sheng));
@@ -1279,6 +1362,28 @@
     } else {
       out = analysisTexts(res, opt, p, sheng);
     }
+    return out;
+  }
+
+  /* 分析来源：通用参考 / 隐藏 / 调试分析 / 古籍参考 */
+  function debugTexts(res, opt, p, sheng) {
+    var out = [];
+    out.push('四柱：' + p.map(function(x){ return GAN[x.g] + ZHI[x.z]; }).join(' ') + '　日主：' + GAN[res.dayGan] + '(' + GAN_WX[res.dayGan] + ')');
+    out.push('传统派强弱=' + sheng + '；平衡法=' + strongBalance(p, res.dayGan) + '；格局=' + geJuOf(p, res.dayGan));
+    var th = tiaohouIndex(p);
+    out.push('调候气含=' + th.toFixed(1) + '（' + tiaohouLabel(th) + '）；喜用神=' + xiyongshen(p, res.dayGan, sheng));
+    out.push('空亡=' + KONG[Math.floor(res.dayIdx / 10) % 6] + '；年柱纳音=' + NAYIN[p[0].idx] + '；日柱纳音=' + NAYIN[p[2].idx]);
+    out.push('农历=' + (res.lunarText || '—') + '；交运=' + (res.jiaoyun ? res.jiaoyun.year + '-' + pad2(res.jiaoyun.month) + '-' + pad2(res.jiaoyun.day) : '—'));
+    return out;
+  }
+  function classicTexts(res, opt, p, sheng) {
+    var dg = res.dayGan, out = [];
+    out.push('《穷通宝鉴》调候用神：' + TIAOHOU[GAN[dg]][seasonOf(p[1].z)]);
+    out.push('《三命通会》日时断：' + (SANMING[GAN[dg]] || ''));
+    out.push('《子平真诠》人元司令：' + ZHI[p[1].z] + '月' + CANG[p[1].z][0] + '用事，取格' + geJuOf(p, dg) + '。');
+    var li = WX_IDX[ZHI_WX[p[1].z]], wxs = ['木','火','土','金','水'];
+    out.push('《渊海子平》五行旺衰：' + wxs[li] + '旺 ' + wxs[(li+1)%5] + '相 ' + wxs[(li+4)%5] + '休 ' + wxs[(li+3)%5] + '囚 ' + wxs[(li+2)%5] + '死。');
+    out.push('以上皆古籍原文/常见引文，供对照参看。');
     return out;
   }
 
@@ -1483,11 +1588,19 @@
     var cgHtml = '<div class="stat-row">称骨重量：<b>' + cg.liang + '两' + cg.qian + '钱</b>　格局:' + cg.ge + '</div>';
     cgHtml += '<div class="stat-row alt">称骨评语：' + cg.text + '</div>';
     document.getElementById('chenggu').innerHTML = cgHtml;
-    var analysisHtml = '<p class="lead">程序分析（通用·' + UI.analysisType + '）</p>';
-    analysisByType(res, opt, p, sheng, UI.analysisType).forEach(function(t){
-      analysisHtml += '<p>' + esc(t) + '</p>';
-    });
-    document.getElementById('analysis').innerHTML = analysisHtml;
+    var anaEl = document.getElementById('analysis');
+    if (UI.analysisSrc === '隐藏') {
+      anaEl.innerHTML = ''; anaEl.hidden = true;
+    } else {
+      anaEl.hidden = false;
+      var anaTexts;
+      if (UI.analysisSrc === '调试分析') anaTexts = debugTexts(res, opt, p, sheng);
+      else if (UI.analysisSrc === '古籍参考') anaTexts = classicTexts(res, opt, p, sheng);
+      else anaTexts = analysisByType(res, opt, p, sheng, UI.analysisType);
+      var analysisHtml = '<p class="lead">程序分析（' + UI.analysisSrc + '·' + UI.analysisType + '）</p>';
+      anaTexts.forEach(function(t){ analysisHtml += '<p>' + esc(t) + '</p>'; });
+      anaEl.innerHTML = analysisHtml;
+    }
 
     /* ---------- 大运 / 流年表 ---------- */
     var fwd = res.jiaoyun ? res.jiaoyun.forward : ((opt.sex === 'male') === (res.yearGan % 2 === 0));
@@ -1831,6 +1944,15 @@
       var keepY2 = window.scrollY || window.pageYOffset || 0;
       render(LAST.res, LAST.opt, true);
       window.scrollTo(0, keepY2);
+    }
+  });
+  /* 结果区：分析来源切换（通用参考/隐藏/调试分析/古籍参考） */
+  document.getElementById('analysisSrc').addEventListener('change', function () {
+    UI.analysisSrc = this.value;
+    if (LAST) {
+      var keepY3 = window.scrollY || window.pageYOffset || 0;
+      render(LAST.res, LAST.opt, true);
+      window.scrollTo(0, keepY3);
     }
   });
 
