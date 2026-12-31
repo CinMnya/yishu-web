@@ -149,6 +149,18 @@
   .zw-line { display:block; }
   .foot { font-size:12px; color:#5B684F; margin-top:26px; line-height:1.9; }
 
+  /* ---------- 结果区内的切换控件（人元司令 / 四柱胎元 / 分析类型） ---------- */
+  .inline-select {
+    font-family: inherit; font-size: 13px; color: #2C3228;
+    background: #fff; border: 1px solid #AEBD9C; border-radius: 0;
+    padding: 1px 4px; margin-left: 6px; min-height: 24px; vertical-align: middle;
+  }
+  .pillar-opts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; margin: 14px 0 4px; font-size: 14px; }
+  .pillar-opts .po-label { color: #4E5C43; letter-spacing: .08em; }
+  .pillar-opts .radio { font-size: 14px; }
+  .analysis-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 14px 0 0; }
+  .analysis-head .ah-label { font-size: 13px; color: #4E5C43; letter-spacing: .08em; }
+
   /* ---------- 桌面端：加宽并分栏，避免窄条竖排 ---------- */
   @media (min-width: 900px) {
     .wrap { max-width: 1280px; padding: 30px 34px 72px; }
@@ -293,12 +305,33 @@
     <h2 class="result-title">子平排盘结果</h2>
     <div class="info" id="info"></div>
 
+    <div class="pillar-opts" id="pillarOpts">
+      <span class="po-label">四柱：</span>
+      <label class="radio"><input type="radio" name="pillarMode" value="四柱" checked>四柱</label>
+      <label class="radio"><input type="radio" name="pillarMode" value="胎元">胎元</label>
+      <label class="radio"><input type="radio" name="pillarMode" value="命宫">命宫</label>
+      <label class="radio"><input type="radio" name="pillarMode" value="身宫">身宫</label>
+      <label class="radio"><input type="radio" name="pillarMode" value="胎息">胎息</label>
+      <label class="radio"><input type="radio" name="pillarMode" value="五柱">五柱</label>
+    </div>
+
     <table class="pillars" id="pillars"></table>
 
     <div class="stat-block" id="stats"></div>
 
     <div class="table-caption">称骨与程序分析</div>
     <div class="stat-block" id="chenggu"></div>
+    <div class="analysis-head">
+      <span class="ah-label">程序分析：</span>
+      <select id="analysisSel" class="inline-select">
+        <option value="日主分析">日主分析</option>
+        <option value="星座分析">星座分析</option>
+        <option value="综合分析" selected>综合分析</option>
+        <option value="宫度论命">宫度论命</option>
+        <option value="三才五格">三才五格</option>
+        <option value="喜用神参考">喜用神参考</option>
+      </select>
+    </div>
     <div class="analysis-block" id="analysis"></div>
 
     <div class="table-caption">大　运</div>
@@ -409,7 +442,39 @@
     8:[['戊',7],['壬',7],['庚',16]], 9:[['庚',10],['辛',20]], 10:[['辛',9],['丁',3],['戊',18]],
     11:[['戊',7],['甲',5],['壬',18]], 0:[['壬',10],['癸',20]], 1:[['辛',9],['癸',3],['己',18]]
   };
-  /* 六十甲子纳音生肖别名 */
+  /* 人元司令分野：可选典籍（各书所载大同小异，神峰通考/星平会海于申月略有出入） */
+  var RENYUAN_BOOKS = ['子平真诠','三命通会','渊海子平','神峰通考','星平会海','万育吾之法诀'];
+  var RENYUAN_ALT = {
+    '神峰通考': { 8: [['己',7],['戊',3],['壬',3],['庚',17]] },
+    '星平会海': { 8: [['己',7],['戊',3],['壬',3],['庚',17]] }
+  };
+  function renyuanTable(book, z) {
+    return (RENYUAN_ALT[book] && RENYUAN_ALT[book][z]) || RENYUAN[z];
+  }
+  /* 四柱之外的辅柱：胎元、胎息、命宫、身宫、五柱 */
+  function taiyuanPillar(p) {
+    var m = p[1];
+    var g = (m.g + 1) % 10, z = (m.z + 3) % 12;
+    return { label: '胎元', g: g, z: z, idx: ganzhiIndex(g, z) };
+  }
+  function taixiPillar(p) {
+    var d = p[2], heZhi = [1,0,11,10,9,8,7,6,5,4,3,2][d.z];
+    var g = (d.g + 5) % 10;
+    return { label: '胎息', g: g, z: heZhi, idx: ganzhiIndex(g, heZhi) };
+  }
+  function gongPillar(p, yearGan, isShen) {
+    var mOrder = ((p[1].z - 2 + 12) % 12) + 1;   // 寅=1 … 丑=12
+    var hOrder = p[3].z + 1;                     // 子=1 … 亥=12
+    var idx = isShen ? ((mOrder + hOrder - 2) % 12 + 12) % 12 : ((mOrder - hOrder) % 12 + 12) % 12;
+    var z = (idx + 2) % 12, firstGan = (yearGan % 5 * 2 + 2) % 10, g = (firstGan + idx) % 10;
+    return { label: isShen ? '身宫' : '命宫', g: g, z: z, idx: ganzhiIndex(g, z) };
+  }
+  function extraPillars(res, p) {
+    return {
+      '胎元': taiyuanPillar(p), '命宫': gongPillar(p, res.yearGan, false),
+      '身宫': gongPillar(p, res.yearGan, true), '胎息': taixiPillar(p)
+    };
+  }
   var GZ_ALIAS = ['屋上之鼠','海内之牛','山林之虎','望月之兔','清温之龙','福气之蛇','堂内之马','得禄之羊','清秀之猴','栖宿之鸡','守身之狗','过山之猪',
     '江湖之鼠','湖内之牛','过山之虎','山林之兔','恕性之龙','冬藏之蛇','军中之马','群内之羊','过路之猴','唱午之鸡','自眠之狗','过山之猪',
     '仓内之鼠','栏内之牛','出林之虎','蟾窟之兔','行雨之龙','草中之蛇','云中之马','敬重之羊','山上之猴','独立之鸡','清秀之狗','道院之猪',
@@ -1111,7 +1176,114 @@
   function zhiHtml(z) { return '<span class="' + wxColor(ZHI_WX[z]) + '">' + ZHI[z] + '</span>'; }
   function line(k, v) { return '<div class="info-row"><span class="k">' + k + '：</span><span class="v">' + v + '</span></div>'; }
 
-  function render(res, opt) {
+  /* ---------- 结果区交互状态 ---------- */
+  var UI = { renyuan: '子平真诠', pillarMode: '四柱', analysisType: '综合分析' };
+  var LAST = null;
+
+  /* 四柱表：按当前所选辅柱决定列数 */
+  function pillarsHtml(res, opt, p) {
+    var mode = UI.pillarMode, cols = p.slice(), extras = extraPillars(res, p);
+    if (mode === '五柱') cols.push(extras['胎元']);
+    else if (extras[mode]) cols.push(extras[mode]);
+    function row(label, fn) {
+      var html = '<tr><th>' + label + '</th>';
+      for (var i = 0; i < cols.length; i++) html += '<td>' + fn(cols[i], i) + '</td>';
+      return html + '</tr>';
+    }
+    var ph = '<tr><th>日期</th>';
+    for (var i = 0; i < cols.length; i++) ph += '<td class="col-head">' + cols[i].label + '</td>';
+    ph += '</tr>';
+    ph += row('十神', function(pill, i){
+      var s = i === 2 ? (opt.sex === 'female' ? '元女' : '元男') : shishen(res.dayGan, pill.g);
+      var c = s.indexOf('财') >= 0 ? 'green' : (s.indexOf('官') >= 0 || s.indexOf('杀') >= 0 ? 'red' : 'jin');
+      return '<span class="ten-god ' + c + '">' + s + '</span>';
+    });
+    ph += row('天干', function(pill){ return '<span class="ganzi">' + ganHtml(pill.g) + '</span>'; });
+    ph += row('地支', function(pill){ return '<span class="ganzi">' + zhiHtml(pill.z) + '</span>'; });
+    ph += row('藏干', function(pill){
+      return '<span class="cang">' + CANG[pill.z].map(function(c){
+        var gi = GAN.indexOf(c);
+        return '<span>' + ganHtml(gi) + ' ' + shishen(res.dayGan, gi) + '</span>';
+      }).join('') + '</span>';
+    });
+    ph += row('纳音', function(pill){ return '<span class="small">' + NAYIN[pill.idx] + '</span>'; });
+    ph += row('空亡', function(pill){ return '<span class="small">' + KONG[Math.floor(pill.idx / 10) % 6] + '</span>'; });
+    var allSs = shenshaAll(p, res.dayGan, res.yearGan, p[0].z, p[1].z, p[2].z);
+    ph += row('神煞', function(pill, i){
+      var s = allSs[i];
+      if (!s) {
+        s = shenshaFor(res.dayGan, p[0].z, pill.z);
+        if (KONG[Math.floor(pill.idx / 10) % 6].indexOf(ZHI[pill.z]) >= 0) s = s.concat(['空亡']);
+      }
+      return '<span class="ss-list">' + (s.length ? s.map(function(x){ return '<span>' + x + '</span>'; }).join('') : '—') + '</span>';
+    });
+    ph += row('星运', function(pill){ return '<span class="small">' + changsheng(res.dayGan, pill.z) + '</span>'; });
+    ph += row('自坐', function(pill){ return '<span class="small">' + changsheng(pill.g, pill.z) + '</span>'; });
+    return ph;
+  }
+
+  /* 星座性格（用于“星座分析”） */
+  var ZODIAC_TEXT = [
+    ['摩羯座','踏实稳重，务实保守，做事有计划有耐心，责任心强；但有时过于严肃，容易给自己压力。'],
+    ['水瓶座','思想前卫，独立理性，重视自由与友情，富有创意；但有时显得疏离，不易被理解。'],
+    ['双鱼座','温柔感性，想象力丰富，富有同情心与艺术气质；但易多愁善感，决断不足。'],
+    ['白羊座','热情直率，行动力强，敢作敢当，富有开创精神；但性急冲动，耐性不足。'],
+    ['金牛座','沉稳务实，重视安全感，勤恳耐劳，审美好；但固执保守，变通稍慢。'],
+    ['双子座','机敏聪慧，兴趣广泛，善于沟通应变；但心思多变，专注力不足。'],
+    ['巨蟹座','重情顾家，温和体贴，感受力强，有保护欲；但敏感多虑，易受情绪影响。'],
+    ['狮子座','自信大方，热情慷慨，有领导气度与表现力；但好面子，偶有自负。'],
+    ['处女座','细致严谨，追求完美，务实有条理，善于分析；但过于挑剔，易焦虑。'],
+    ['天秤座','温和优雅，重和谐与公正，擅交际协调；但犹豫不决，难以取舍。'],
+    ['天蝎座','深沉敏锐，意志坚定，洞察力强，情感浓烈；但占有欲强，易走极端。'],
+    ['射手座','乐观开朗，热爱自由与探索，坦率真诚；但缺乏耐性，易虎头蛇尾。']
+  ];
+  function zodiacIndex(res) {
+    if (!res.M) return 0;
+    var xzStart = [20,19,21,20,21,22,23,23,23,24,22,22];
+    return (res.M + (res.D >= xzStart[res.M-1] ? 0 : -1) + 12) % 12;
+  }
+  /* 分析文案：按下拉类型切换 */
+  function analysisByType(res, opt, p, sheng, type) {
+    var dg = res.dayGan, out = [];
+    if (type === '日主分析') {
+      out.push(GAN[dg] + '日主：' + (GAN_XINGGE[GAN[dg]] || ''));
+      out.push('日主五行属' + GAN_WX[dg] + '，传统派强弱为「' + sheng + '」，平衡法为「' + strongBalance(p, dg) + '」。');
+      out.push('日主坐' + ZHI[p[2].z] + '（' + changsheng(dg, p[2].z) + '），藏干本气为' + (shishen(dg, GAN.indexOf(CANG[p[2].z][0])) || '本气') + '。');
+      out.push('主气十神：' + shishen(dg, p[1].g) + '透月干，月令为' + ZHI[p[1].z] + '，取格' + geJuOf(p, dg) + '。');
+    } else if (type === '星座分析') {
+      var zi = zodiacIndex(res);
+      out.push('公历' + res.Y + '年' + pad2(res.M) + '月' + pad2(res.D) + '日，太阳星座：' + ZODIAC_TEXT[zi][0] + '。');
+      out.push(ZODIAC_TEXT[zi][1]);
+      out.push('星座分析为西方占星参考，与八字命理各成体系，可对照参看，不必强融。');
+    } else if (type === '宫度论命') {
+      var ex = extraPillars(res, p);
+      out.push('命宫：' + GAN[ex['命宫'].g] + ZHI[ex['命宫'].z] + '（纳音' + NAYIN[ex['命宫'].idx] + '）。命宫主先天禀赋与一生基调，宜参其五行喜忌。');
+      out.push('身宫：' + GAN[ex['身宫'].g] + ZHI[ex['身宫'].z] + '（纳音' + NAYIN[ex['身宫'].idx] + '）。身宫主后天作为与身体，晚年运势多参此宫。');
+      out.push('胎元：' + GAN[ex['胎元'].g] + ZHI[ex['胎元'].z] + '（纳音' + NAYIN[ex['胎元'].idx] + '）。胎元主受胎之气，可参先天根气。');
+      out.push('胎息：' + GAN[ex['胎息'].g] + ZHI[ex['胎息'].z] + '（纳音' + NAYIN[ex['胎息'].idx] + '）。胎息取日柱干支之合，主胎中气息。');
+    } else if (type === '三才五格') {
+      var wg = wugeOf(opt.name);
+      if (wg.indexOf('无法') >= 0 || wg === '—') {
+        out.push('姓名：' + (opt.name || '—') + '，' + (wg === '—' ? '未填写姓名。' : '该姓名无法得出三才五格（需为纯汉字姓名）。'));
+      } else {
+        out.push(wg);
+        out.push('三才五格以姓名笔画推天、人、地、总、外五格，讲究五行相生、数理吉凶，属姓名学参考。');
+      }
+    } else if (type === '喜用神参考') {
+      out.push('穷通宝鉴调候用神参考：' + TIAOHOU[GAN[dg]][seasonOf(p[1].z)]);
+      out.push('喜用神分析：' + xiyongshen(p, dg, sheng));
+      var th = tiaohouIndex(p);
+      out.push('调候法：气含 ' + th.toFixed(1) + '，属' + tiaohouLabel(th) + '，宜参寒暖燥湿调候。');
+      var li = WX_IDX[ZHI_WX[p[1].z]], wxs = ['木','火','土','金','水'];
+      out.push('五行旺衰：' + wxs[li] + '旺 ' + wxs[(li+1)%5] + '相 ' + wxs[(li+4)%5] + '休 ' + wxs[(li+3)%5] + '囚 ' + wxs[(li+2)%5] + '死。');
+    } else {
+      out = analysisTexts(res, opt, p, sheng);
+    }
+    return out;
+  }
+
+  function render(res, opt, skipScroll) {
+    LAST = { res: res, opt: opt };
     var p = res.pillars;
     var kongText = KONG[Math.floor(res.dayIdx / 10) % 6];
     var yearZhi = p[0].z, monthZhi = p[1].z, dayWx = GAN_WX[res.dayGan];
@@ -1148,9 +1320,12 @@
       info += line('物候', wh.name + ' ' + wh.term + ' ' + wh.hou);
       info += line('星宿', xiuOf(res.Y, res.M, res.D) + xiuJiXiong(res.Y, res.M, res.D));
       var offDays = Math.round((Date.UTC(res.Y, res.M - 1, res.D) - Date.UTC(jie.y, jie.m - 1, jie.d)) / 86400000);
-      var ry = RENYUAN[p[1].z], acc = 0, renGan = ry[0][0];
+      var ry = renyuanTable(UI.renyuan, p[1].z), acc = 0, renGan = ry[0][0];
       for (var ri = 0; ri < ry.length; ri++) { acc += ry[ri][1]; if (offDays < acc) { renGan = ry[ri][0]; break; } }
-      info += line('人元司令分野', '<b class="red">' + renGan + '用事</b>（子平真诠）');
+      var rsel = '<select id="renyuanSel" class="inline-select">';
+      RENYUAN_BOOKS.forEach(function(b){ rsel += '<option' + (b === UI.renyuan ? ' selected' : '') + '>' + b + '</option>'; });
+      rsel += '</select>';
+      info += line('人元司令分野', '<b class="red">' + renGan + '用事</b>' + rsel);
     } else {
       info += line('八字', opt.ganzhi.join(' '));
     }
@@ -1193,43 +1368,14 @@
       res.week = week; res.hourZhi = Math.floor((res.H+1)/2)%12;
     }
     document.getElementById('info').innerHTML = info;
+    var rselEl = document.getElementById('renyuanSel');
+    if (rselEl) rselEl.addEventListener('change', function () {
+      UI.renyuan = rselEl.value;
+      if (LAST) render(LAST.res, LAST.opt, true);
+    });
 
-    /* ---------- 四柱表 ---------- */
-    function row(label, fn) {
-      var html = '<tr><th>' + label + '</th>';
-      for (var i = 0; i < 4; i++) html += '<td>' + fn(p[i], i) + '</td>';
-      return html + '</tr>';
-    }
-    var ph = '<tr><th>日期</th>';
-    for (var i = 0; i < 4; i++) ph += '<td class="col-head">' + p[i].label + '</td>';
-    ph += '</tr>';
-    ph += row('十神', function(pill, i){
-      var s = i === 2 ? '元男' : shishen(res.dayGan, pill.g);
-      var c = s.indexOf('财')>=0 ? 'green' : (s.indexOf('官')>=0 || s.indexOf('杀')>=0 ? 'red' : 'jin');
-      return '<span class="ten-god ' + c + '">' + s + '</span>';
-    });
-    ph += row('天干', function(pill){ return '<span class="ganzi">' + ganHtml(pill.g) + '</span>'; });
-    ph += row('地支', function(pill){ return '<span class="ganzi">' + zhiHtml(pill.z) + '</span>'; });
-    ph += row('藏干', function(pill){
-      return '<span class="cang">' + CANG[pill.z].map(function(c){
-        var gi = GAN.indexOf(c);
-        return '<span>' + ganHtml(gi) + ' ' + shishen(res.dayGan, gi) + '</span>';
-      }).join('') + '</span>';
-    });
-    ph += row('纳音', function(pill){ return '<span class="small">' + NAYIN[pill.idx] + '</span>'; });
-    ph += row('空亡', function(pill, i){
-      // 参考图每柱各显示自己的空亡（按该柱干支所在甲子旬）
-      var k = KONG[Math.floor(pill.idx / 10) % 6];
-      return '<span class="small">' + k + '</span>';
-    });
-    var allSs = shenshaAll(p, res.dayGan, res.yearGan, yearZhi, monthZhi, p[2].z);
-    ph += row('神煞', function(pill, i){
-      var s = allSs[i];
-      return '<span class="ss-list">' + (s.length ? s.map(function(x){ return '<span>' + x + '</span>'; }).join('') : '—') + '</span>';
-    });
-    ph += row('星运', function(pill){ return '<span class="small">' + changsheng(res.dayGan, pill.z) + '</span>'; });
-    ph += row('自坐', function(pill){ return '<span class="small">' + changsheng(pill.g, pill.z) + '</span>'; });
-    document.getElementById('pillars').innerHTML = ph;
+    /* ---------- 四柱表（按所选辅柱切换列） ---------- */
+    document.getElementById('pillars').innerHTML = pillarsHtml(res, opt, p);
 
     /* ---------- 统计小字区 ---------- */
     var ganZhiWx = p.map(function(x){ return GAN_WX[x.g]; }).concat(p.map(function(x){ return ZHI_WX[x.z]; }));
@@ -1337,8 +1483,8 @@
     var cgHtml = '<div class="stat-row">称骨重量：<b>' + cg.liang + '两' + cg.qian + '钱</b>　格局:' + cg.ge + '</div>';
     cgHtml += '<div class="stat-row alt">称骨评语：' + cg.text + '</div>';
     document.getElementById('chenggu').innerHTML = cgHtml;
-    var analysisHtml = '<p class="lead">程序分析（通用·综合分析）</p>';
-    analysisTexts(res, opt, p, sheng).forEach(function(t){
+    var analysisHtml = '<p class="lead">程序分析（通用·' + UI.analysisType + '）</p>';
+    analysisByType(res, opt, p, sheng, UI.analysisType).forEach(function(t){
       analysisHtml += '<p>' + esc(t) + '</p>';
     });
     document.getElementById('analysis').innerHTML = analysisHtml;
@@ -1439,7 +1585,7 @@
     document.getElementById('ziweiTable').innerHTML = ziweiTable(res, opt);
 
     document.getElementById('result').hidden = false;
-    document.getElementById('result').scrollIntoView({ behavior:'smooth', block:'start' });
+    if (!skipScroll) document.getElementById('result').scrollIntoView({ behavior:'smooth', block:'start' });
   }
 
 
@@ -1665,6 +1811,27 @@
   });
   bindToggle('mode', function () {
     document.getElementById('proBox').hidden = (radioValue('mode') !== 'pro');
+  });
+
+  /* 结果区：四柱/胎元/命宫/身宫/胎息/五柱 切换 */
+  document.getElementById('pillarOpts').addEventListener('change', function (e) {
+    if (e.target && e.target.name === 'pillarMode') {
+      UI.pillarMode = e.target.value;
+      if (LAST) {
+        var keepY = window.scrollY || window.pageYOffset || 0;
+        render(LAST.res, LAST.opt, true);
+        window.scrollTo(0, keepY);
+      }
+    }
+  });
+  /* 结果区：程序分析类型切换 */
+  document.getElementById('analysisSel').addEventListener('change', function () {
+    UI.analysisType = this.value;
+    if (LAST) {
+      var keepY2 = window.scrollY || window.pageYOffset || 0;
+      render(LAST.res, LAST.opt, true);
+      window.scrollTo(0, keepY2);
+    }
   });
 
   document.getElementById('form').addEventListener('submit', function (e) {
